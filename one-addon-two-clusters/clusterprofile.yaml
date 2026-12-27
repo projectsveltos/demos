@@ -1,0 +1,19 @@
+apiVersion: config.projectsveltos.io/v1beta1
+kind: ClusterProfile
+metadata:
+  name: deploy-cert-manager
+spec:
+  clusterSelector:
+    matchLabels:
+      env: demo
+  helmCharts:
+  - repositoryURL: https://charts.jetstack.io
+    repositoryName: jetstack
+    chartName: jetstack/cert-manager
+    chartVersion: v1.22.0
+    releaseName: cert-manager
+    releaseNamespace: cert-manager
+    helmChartAction: Install
+    values: |
+      crds:
+        enabled: true
