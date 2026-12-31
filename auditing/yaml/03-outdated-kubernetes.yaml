@@ -1,0 +1,11 @@
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: Classifier
+metadata:
+  name: outdated-kubernetes
+spec:
+  classifierLabels:
+  - key: kubernetes
+    value: outdated
+  kubernetesVersionConstraints:
+  - comparison: LessThan
+    version: 1.36.0

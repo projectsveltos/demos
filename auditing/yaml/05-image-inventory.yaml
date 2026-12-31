@@ -1,0 +1,54 @@
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: HealthCheck
+metadata:
+  name: deployed-images
+spec:
+  resourceSelectors:
+  - group: apps
+    version: v1
+    kind: Deployment
+  - group: apps
+    version: v1
+    kind: StatefulSet
+  - group: apps
+    version: v1
+    kind: DaemonSet
+  evaluateHealth: |
+    function evaluate()
+      local hs = {}
+      hs.status = "Healthy"
+      hs.message = ""
+      local reported = {}
+      for _, resource in ipairs(resources) do
+        local podSpec = resource.spec.template.spec
+        local images = {}
+        for _, c in ipairs(podSpec.containers or {}) do
+          table.insert(images, c.image)
+        end
+        for _, c in ipairs(podSpec.initContainers or {}) do
+          table.insert(images, c.image)
+        end
+        table.insert(reported, {resource = resource, status = "Healthy", message = table.concat(images, ", ")})
+      end
+      hs.resources = reported
+      return hs
+    end
+---
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: ClusterHealthCheck
+metadata:
+  name: deployed-images
+spec:
+  clusterSelector:
+    matchLabels:
+      env: demo
+  livenessChecks:
+  - name: deployed-images
+    type: HealthCheck
+    livenessSourceRef:
+      kind: HealthCheck
+      apiVersion: lib.projectsveltos.io/v1beta1
+      name: deployed-images
+  notifications:
+  - name: event
+    type: KubernetesEvent

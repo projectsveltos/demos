@@ -1,0 +1,16 @@
+apiVersion: config.projectsveltos.io/v1beta1
+kind: ClusterProfile
+metadata:
+  name: deploy-ingress-nginx
+spec:
+  clusterSelector:
+    matchLabels:
+      env: demo
+  helmCharts:
+  - repositoryURL: https://kubernetes.github.io/ingress-nginx
+    repositoryName: ingress-nginx
+    chartName: ingress-nginx/ingress-nginx
+    chartVersion: 4.14.5
+    releaseName: ingress-nginx
+    releaseNamespace: ingress-nginx
+    helmChartAction: Install
