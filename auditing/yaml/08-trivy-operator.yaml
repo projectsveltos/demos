@@ -1,0 +1,27 @@
+apiVersion: config.projectsveltos.io/v1beta1
+kind: ClusterProfile
+metadata:
+  name: deploy-trivy-operator
+spec:
+  clusterSelector:
+    matchLabels:
+      env: demo
+  helmCharts:
+  - repositoryURL: https://aquasecurity.github.io/helm-charts/
+    repositoryName: aqua
+    chartName: aqua/trivy-operator
+    chartVersion: 0.39.0
+    releaseName: trivy-operator
+    releaseNamespace: trivy-system
+    helmChartAction: Install
+    values: |
+      operator:
+        scanJobsConcurrentLimit: 1
+        configAuditScannerEnabled: false
+        rbacAssessmentScannerEnabled: false
+        infraAssessmentScannerEnabled: false
+        exposedSecretScannerEnabled: false
+        clusterComplianceEnabled: false
+        sbomGenerationEnabled: false
+      trivy:
+        ignoreUnfixed: true

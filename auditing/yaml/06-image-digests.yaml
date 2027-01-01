@@ -1,0 +1,48 @@
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: HealthCheck
+metadata:
+  name: running-image-digests
+spec:
+  resourceSelectors:
+  - group: ""
+    version: v1
+    kind: Pod
+  evaluateHealth: |
+    function evaluate()
+      local hs = {}
+      hs.status = "Healthy"
+      hs.message = ""
+      local reported = {}
+      for _, resource in ipairs(resources) do
+        local status = resource.status or {}
+        local digests = {}
+        for _, s in ipairs(status.initContainerStatuses or {}) do
+          table.insert(digests, s.image .. " => " .. s.imageID)
+        end
+        for _, s in ipairs(status.containerStatuses or {}) do
+          table.insert(digests, s.image .. " => " .. s.imageID)
+        end
+        table.insert(reported, {resource = resource, status = "Healthy", message = table.concat(digests, ", ")})
+      end
+      hs.resources = reported
+      return hs
+    end
+---
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: ClusterHealthCheck
+metadata:
+  name: running-image-digests
+spec:
+  clusterSelector:
+    matchLabels:
+      env: demo
+  livenessChecks:
+  - name: running-image-digests
+    type: HealthCheck
+    livenessSourceRef:
+      kind: HealthCheck
+      apiVersion: lib.projectsveltos.io/v1beta1
+      name: running-image-digests
+  notifications:
+  - name: event
+    type: KubernetesEvent

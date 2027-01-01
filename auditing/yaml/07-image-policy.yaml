@@ -1,0 +1,94 @@
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: HealthCheck
+metadata:
+  name: image-policy
+spec:
+  resourceSelectors:
+  - group: apps
+    version: v1
+    kind: Deployment
+  - group: apps
+    version: v1
+    kind: StatefulSet
+  - group: apps
+    version: v1
+    kind: DaemonSet
+  evaluateHealth: |
+    local approvedRegistries = {
+      "docker.io/",
+      "registry.k8s.io/",
+      "quay.io/",
+    }
+
+    local function hasApprovedRegistry(image)
+      -- An image without a registry (nginx:1.27.5) comes from Docker Hub
+      local first = image:match("^([^/]+)/")
+      if first == nil or not (first:find("%.") or first:find(":")) then
+        return true
+      end
+      for _, registry in ipairs(approvedRegistries) do
+        if image:sub(1, #registry) == registry then
+          return true
+        end
+      end
+      return false
+    end
+
+    local function hasPinnedTag(image)
+      -- A digest is the strongest pin
+      if image:find("@sha256:", 1, true) then
+        return true
+      end
+      -- Otherwise the tag is what follows the colon in the last path element
+      local lastElement = image:match("([^/]+)$")
+      local tag = lastElement:match(":(.+)$")
+      return tag ~= nil and tag ~= "latest"
+    end
+
+    function evaluate()
+      local hs = {}
+      hs.status = "Healthy"
+      hs.message = ""
+      local violations = {}
+      for _, resource in ipairs(resources) do
+        local podSpec = resource.spec.template.spec
+        local problems = {}
+        local containers = {}
+        for _, c in ipairs(podSpec.containers or {}) do table.insert(containers, c) end
+        for _, c in ipairs(podSpec.initContainers or {}) do table.insert(containers, c) end
+        for _, c in ipairs(containers) do
+          if not hasPinnedTag(c.image) then
+            table.insert(problems, c.image .. ": tag is missing or latest")
+          end
+          if not hasApprovedRegistry(c.image) then
+            table.insert(problems, c.image .. ": registry is not approved")
+          end
+        end
+        if #problems > 0 then
+          table.insert(violations, {resource = resource, status = "Degraded", message = table.concat(problems, "; ")})
+        end
+      end
+      if #violations > 0 then
+        hs.resources = violations
+      end
+      return hs
+    end
+---
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: ClusterHealthCheck
+metadata:
+  name: image-policy
+spec:
+  clusterSelector:
+    matchLabels:
+      env: demo
+  livenessChecks:
+  - name: image-policy
+    type: HealthCheck
+    livenessSourceRef:
+      kind: HealthCheck
+      apiVersion: lib.projectsveltos.io/v1beta1
+      name: image-policy
+  notifications:
+  - name: event
+    type: KubernetesEvent
